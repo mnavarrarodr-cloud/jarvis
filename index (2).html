@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis · Asistente de voz para tu ordenador</title>
+<meta name="description" content="Jarvis es un asistente de voz para Windows que abre tus apps, gestiona recordatorios, envía WhatsApps y aprende de ti. Su cerebro de IA funciona en tu propio ordenador.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Chakra+Petch:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --noche: #050b18;
+    --panel: #0a1628;
+    --linea: #17344f;
+    --cian: #00d9ff;      /* Jarvis escuchando / hablando (igual que el HUD) */
+    --ambar: #ffb300;     /* Jarvis pensando (igual que el HUD) */
+    --texto: #dcedf8;
+    --tenue: #8aa6c1;
+    --display: "Chakra Petch", system-ui, sans-serif;
+    --cuerpo: "Atkinson Hyperlegible", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--noche); color: var(--texto);
+    font: 18px/1.6 var(--cuerpo);
+    background-image: radial-gradient(circle at 78% 8%, rgba(0, 217, 255, .10), transparent 42%);
+  }
+  a { color: var(--cian); }
+  :focus-visible { outline: 2px solid var(--cian); outline-offset: 3px; }
+  .ancho { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  h1, h2, h3 { font-family: var(--display); font-weight: 600; line-height: 1.1; margin: 0; }
+  h2 { font-size: clamp(28px, 4vw, 40px); margin-bottom: 12px; }
+  .intro { color: var(--tenue); max-width: 60ch; margin: 0 0 36px; }
+  section { padding: 88px 0; }
+
+  /* Navegación */
+  nav { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
+  .marca { font-family: var(--display); font-weight: 700; font-size: 22px; letter-spacing: .12em; color: var(--texto); text-decoration: none; }
+  nav ul { list-style: none; display: flex; gap: 28px; margin: 0; padding: 0; }
+  nav ul a { color: var(--tenue); text-decoration: none; font-size: 16px; }
+  nav ul a:hover { color: var(--texto); }
+
+  /* Botones */
+  .boton {
+    display: inline-block; font-family: var(--display); font-weight: 600; font-size: 17px;
+    padding: 13px 24px; border-radius: 4px; text-decoration: none; cursor: pointer;
+    border: 1px solid var(--cian); color: var(--cian); background: transparent;
+  }
+  .boton.lleno { background: var(--cian); color: var(--noche); }
+  .boton:hover { box-shadow: 0 0 0 3px rgba(0, 217, 255, .25); }
+
+  /* Portada */
+  .portada { display: grid; grid-template-columns: 1.05fr 1fr; gap: 48px; align-items: center; padding: 56px 0 96px; }
+  .portada h1 { font-size: clamp(42px, 5.4vw, 68px); letter-spacing: -.01em; }
+  .portada p { color: var(--tenue); font-size: 20px; max-width: 34ch; margin: 22px 0 32px; }
+  .acciones { display: flex; gap: 14px; flex-wrap: wrap; }
+  .nota-pequena { font-size: 15px; color: var(--tenue); margin-top: 16px; }
+
+  .escena { display: flex; flex-direction: column; align-items: center; }
+  .reactor { width: min(330px, 80%); aspect-ratio: 1; color: var(--cian); transition: color .4s; }
+  .escena[data-estado="pensando"] .reactor { color: var(--ambar); }
+  .reactor .gira { transform-origin: 200px 200px; animation: girar 24s linear infinite; }
+  .reactor .gira-inv { transform-origin: 200px 200px; animation: girar 14s linear infinite reverse; }
+  .escena[data-estado="hablando"] .nucleo { animation: latido .7s ease-in-out infinite alternate; transform-origin: 200px 200px; }
+  @keyframes girar { to { transform: rotate(360deg); } }
+  @keyframes latido { to { transform: scale(1.08); } }
+
+  .dialogo {
+    position: relative; margin-top: -28px; width: min(440px, 100%);
+    background: rgba(10, 22, 40, .92); border: 1px solid var(--linea); border-radius: 6px; padding: 16px 18px;
+    font-size: 16px; min-height: 118px;
+  }
+  .dialogo .quien { font-family: var(--display); font-weight: 600; font-size: 14px; color: var(--tenue); }
+  .dialogo .tu { margin: 2px 0 10px; }
+  .dialogo .jarvis { margin: 2px 0 0; color: var(--cian); min-height: 1.6em; }
+  .escena[data-estado="pensando"] .dialogo .jarvis { color: var(--ambar); }
+
+  /* Tu equipo */
+  .equipo { background: var(--panel); border: 1px solid var(--linea); border-radius: 8px; display: grid; grid-template-columns: 1fr 1.2fr; }
+  .equipo > div { padding: 32px; }
+  .equipo dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 10px 20px; }
+  .equipo dt { color: var(--tenue); }
+  .equipo dd { margin: 0; font-family: var(--display); font-weight: 500; }
+  .veredicto { border-left: 1px solid var(--linea); }
+  .veredicto h3 { font-size: 26px; margin-bottom: 10px; }
+  .veredicto p { margin: 0 0 14px; color: var(--tenue); }
+  .veredicto strong { color: var(--texto); }
+  .cerebros { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--linea); border: 1px solid var(--linea); border-radius: 6px; overflow: hidden; margin-top: 18px; }
+  .cerebros div { background: var(--noche); padding: 12px 14px; font-size: 15px; color: var(--tenue); }
+  .cerebros b { display: block; font-family: var(--display); font-weight: 600; color: var(--texto); font-size: 16px; }
+  .cerebros .activo { background: rgba(0, 217, 255, .1); box-shadow: inset 0 0 0 1px var(--cian); }
+  .cerebros .activo b { color: var(--cian); }
+
+  /* Funciones */
+  .funciones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px 48px; }
+  .funciones h3 { font-size: 21px; margin-bottom: 8px; }
+  .funciones p { margin: 0; color: var(--tenue); }
+  .funciones q { display: block; color: var(--cian); font-style: normal; margin-top: 10px; font-size: 16px; quotes: "«" "»"; }
+
+  /* Planes */
+  .planes { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--linea); border-radius: 8px; background: var(--panel); }
+  .plan { padding: 32px 28px; display: flex; flex-direction: column; border-left: 1px solid var(--linea); position: relative; }
+  .plan:first-child { border-left: 0; }
+  .plan.destacado { box-shadow: inset 0 0 0 1px var(--cian); background: rgba(0, 217, 255, .05); }
+  .plan .etiqueta { position: absolute; top: -13px; left: 28px; background: var(--cian); color: var(--noche); font-family: var(--display); font-weight: 600; font-size: 14px; padding: 2px 10px; border-radius: 3px; }
+  .plan h3 { font-size: 26px; }
+  .precio { font-family: var(--display); font-weight: 700; font-size: 48px; margin: 10px 0 0; }
+  .precio small { font-size: 16px; font-weight: 500; color: var(--tenue); }
+  .plan .para { color: var(--tenue); margin: 4px 0 20px; font-size: 16px; }
+  .plan ul { list-style: none; padding: 0; margin: 0 0 28px; flex: 1; }
+  .plan li { padding: 7px 0 7px 26px; position: relative; font-size: 16px; border-top: 1px solid var(--linea); }
+  .plan li::before { content: ""; position: absolute; left: 2px; top: 15px; width: 10px; height: 10px; border: 2px solid var(--cian); border-radius: 50%; }
+  .plan li.incluye { color: var(--tenue); }
+  .plan li.incluye::before { border-color: var(--tenue); }
+  .requisitos { margin-top: 24px; color: var(--tenue); font-size: 16px; }
+
+  /* Instalación */
+  .pasos { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; counter-reset: paso; }
+  .pasos li { counter-increment: paso; }
+  .pasos li::before { content: counter(paso); display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--cian); border-radius: 50%; color: var(--cian); font-family: var(--display); font-weight: 600; margin-bottom: 16px; }
+  .pasos h3 { font-size: 21px; margin-bottom: 8px; }
+  .pasos p { margin: 0; color: var(--tenue); }
+
+  /* Dónde ocurre cada cosa */
+  .donde { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--linea); border: 1px solid var(--linea); border-radius: 8px; overflow: hidden; }
+  .donde > div { background: var(--panel); padding: 28px 32px; }
+  .donde h3 { font-size: 21px; margin-bottom: 10px; }
+  .donde ul { margin: 0; padding-left: 20px; color: var(--tenue); }
+  .donde li { margin: 6px 0; }
+
+  /* Preguntas */
+  details { border-top: 1px solid var(--linea); padding: 18px 0; max-width: 780px; }
+  details:last-of-type { border-bottom: 1px solid var(--linea); }
+  summary { font-family: var(--display); font-weight: 600; font-size: 20px; cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; color: var(--cian); font-size: 24px; line-height: 1; transition: transform .2s; }
+  details[open] summary::after { transform: rotate(45deg); }
+  details p { color: var(--tenue); margin: 12px 0 0; max-width: 68ch; }
+
+  footer { border-top: 1px solid var(--linea); padding: 32px 0 48px; color: var(--tenue); font-size: 15px; }
+  footer .ancho { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+  footer a { color: var(--tenue); }
+
+  @media (max-width: 900px) {
+    nav ul { display: none; }
+    .portada, .equipo, .donde { grid-template-columns: 1fr; }
+    .veredicto { border-left: 0; border-top: 1px solid var(--linea); }
+    .funciones, .pasos { grid-template-columns: 1fr 1fr; }
+    .planes { grid-template-columns: 1fr; }
+    .plan { border-left: 0; border-top: 1px solid var(--linea); }
+    .plan:first-child { border-top: 0; }
+    .plan .etiqueta { top: 14px; left: auto; right: 20px; }
+    section { padding: 64px 0; }
+  }
+  @media (max-width: 560px) {
+    body { font-size: 17px; }
+    .funciones, .pasos, .cerebros { grid-template-columns: 1fr; }
+    .equipo > div { padding: 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .reactor .gira, .reactor .gira-inv, .nucleo { animation: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="ancho">
+  <nav aria-label="Principal">
+    <a class="marca" href="#">JARVIS</a>
+    <ul>
+      <li><a href="#que-hace">Qué hace</a></li>
+      <li><a href="#tu-equipo">Tu equipo</a></li>
+      <li><a href="#precios">Precios</a></li>
+      <li><a href="#preguntas">Preguntas</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main>
+  <section class="ancho portada" aria-labelledby="titulo">
+    <div>
+      <h1 id="titulo">Dile lo que necesitas. Jarvis lo hace.</h1>
+      <p>Un asistente de voz para tu ordenador que abre tus programas, te recuerda las cosas, envía tus WhatsApps y aprende cómo eres. Su cerebro funciona en tu propio PC.</p>
+      <div class="acciones">
+        <a class="boton lleno" href="#precios">Ver versiones y precios</a>
+        <a class="boton" href="#tu-equipo">Comprobar mi ordenador</a>
+      </div>
+      <p class="nota-pequena">Para Windows 10 y 11. Versión para Mac en camino.</p>
+    </div>
+
+    <div class="escena" id="escena" data-estado="escuchando" aria-hidden="true">
+      <svg class="reactor" viewBox="0 0 400 400" fill="none" stroke="currentColor">
+        <circle cx="200" cy="200" r="190" stroke-opacity=".18"/>
+        <g class="gira">
+          <circle cx="200" cy="200" r="172" stroke-width="3" stroke-dasharray="40 22" stroke-opacity=".55"/>
+        </g>
+        <g class="gira-inv">
+          <circle cx="200" cy="200" r="142" stroke-width="9" stroke-dasharray="120 104"/>
+        </g>
+        <circle cx="200" cy="200" r="118" stroke-opacity=".3" stroke-dasharray="2 6"/>
+        <g class="nucleo">
+          <circle cx="200" cy="200" r="74" fill="currentColor" fill-opacity=".08"/>
+          <circle cx="200" cy="200" r="52" fill="currentColor" fill-opacity=".14"/>
+          <circle cx="200" cy="200" r="30" fill="currentColor" fill-opacity=".35"/>
+          <polygon points="200,183 215,191.5 215,208.5 200,217 185,208.5 185,191.5" stroke="#e8fdff" stroke-width="1.5"/>
+        </g>
+      </svg>
+      <div class="dialogo" aria-live="off">
+        <div class="quien">Tú</div>
+        <p class="tu" id="frase-tu">Jarvis, recuérdame llamar a mamá mañana a las seis.</p>
+        <div class="quien">Jarvis</div>
+        <p class="jarvis" id="frase-jarvis">Hecho, señor. Se lo recordaré mañana a las 18:00.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="tu-equipo" aria-labelledby="t-equipo">
+    <div class="ancho">
+      <h2 id="t-equipo">Jarvis se adapta a tu ordenador</h2>
+      <p class="intro">Según la potencia de tu equipo, Jarvis usa un cerebro de IA más ligero o más potente. Así va fluido en cualquier PC. Esta página hace una primera estimación; al instalarlo, Jarvis mide tu equipo con exactitud.</p>
+      <div class="equipo">
+        <div>
+          <dl>
+            <dt>Sistema</dt><dd id="eq-so">Comprobando…</dd>
+            <dt>Gráfica</dt><dd id="eq-gpu">Comprobando…</dd>
+            <dt>Memoria</dt><dd id="eq-ram">Comprobando…</dd>
+            <dt>Procesador</dt><dd id="eq-cpu">Comprobando…</dd>
+          </dl>
+        </div>
+        <div class="veredicto">
+          <h3 id="ver-titulo">Analizando tu equipo…</h3>
+          <p id="ver-texto">Esto solo tarda un momento y no sale de tu navegador.</p>
+          <div class="cerebros" id="cerebros">
+            <div data-cerebro="ligero"><b>Cerebro ligero</b>Ordenadores con 8 GB de RAM</div>
+            <div data-cerebro="equilibrado"><b>Cerebro equilibrado</b>16 GB de RAM o gráfica de 6–10 GB</div>
+            <div data-cerebro="potente"><b>Cerebro potente</b>Gráfica de 12 GB o más</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="que-hace" aria-labelledby="t-hace">
+    <div class="ancho">
+      <h2 id="t-hace">Lo que puedes pedirle</h2>
+      <p class="intro">Le hablas en español o en inglés, como hablarías con una persona. No hace falta aprenderse comandos.</p>
+      <div class="funciones">
+        <div><h3>Abrir y cerrar lo que quieras</h3><p>Cualquier programa, web o juego online, y también las apps de Google.</p><q>Abre Spotify y pon algo de Coldplay</q></div>
+        <div><h3>Recordatorios y alarmas</h3><p>Temporizadores, alarmas y avisos a la hora exacta, aunque reinicies el PC.</p><q>Despiértame a las siete y media</q></div>
+        <div><h3>WhatsApp por voz</h3><p>Guarda tus contactos y envía mensajes sin tocar el teclado.</p><q>Dile a Laura que llego en diez minutos</q></div>
+        <div><h3>Aprende de ti</h3><p>Recuerda tus gustos, tus proyectos y cómo te va, y lo tiene en cuenta cuando te habla.</p><q>¿Qué sabes de mí?</q></div>
+        <div><h3>Ve tu pantalla</h3><p>Le preguntas por lo que tienes delante y te lo explica.</p><q>¿Qué pone en este error?</q></div>
+        <div><h3>Controla el ordenador</h3><p>Volumen, brillo, música, ventanas, capturas y bloqueo del equipo.</p><q>Baja el brillo y bloquea el ordenador</q></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="precios" aria-labelledby="t-precios">
+    <div class="ancho">
+      <h2 id="t-precios">Elige tu versión</h2>
+      <p class="intro">Todas las versiones usan el cerebro que mejor va en tu ordenador. Lo que cambia entre ellas son las funciones.</p>
+      <div class="planes">
+        <div class="plan" data-plan="lite">
+          <h3>Lite</h3>
+          <p class="precio">0 €</p>
+          <p class="para">Para probar Jarvis en el día a día.</p>
+          <ul>
+            <li>Control por voz en español e inglés</li>
+            <li>Abrir y cerrar apps, webs y juegos</li>
+            <li>Búsquedas en Google y YouTube</li>
+            <li>Temporizadores, alarmas y recordatorios</li>
+            <li>El tiempo y las noticias</li>
+          </ul>
+          <a class="boton" id="btn-lite" href="#">Descargar gratis</a>
+        </div>
+        <div class="plan destacado" data-plan="pro">
+          <span class="etiqueta">El más elegido</span>
+          <h3>Pro</h3>
+          <p class="precio">9 € <small>pago único</small></p>
+          <p class="para">Un asistente que te conoce.</p>
+          <ul>
+            <li class="incluye">Todo lo de Lite</li>
+            <li>Memoria que aprende de ti</li>
+            <li>Panel holográfico con tu agenda</li>
+            <li>WhatsApp por voz</li>
+            <li>Notas, listas y dictado en Google Docs</li>
+          </ul>
+          <a class="boton lleno" id="btn-pro" href="#">Comprar Pro</a>
+        </div>
+        <div class="plan" data-plan="ultra">
+          <h3>Ultra</h3>
+          <p class="precio">19 € <small>pago único</small></p>
+          <p class="para">Jarvis al completo.</p>
+          <ul>
+            <li class="incluye">Todo lo de Pro</li>
+            <li>Ve tu pantalla y te la explica</li>
+            <li>Te da conversación por iniciativa propia</li>
+            <li>Actualizaciones antes que nadie</li>
+          </ul>
+          <a class="boton" id="btn-ultra" href="#">Comprar Ultra</a>
+        </div>
+      </div>
+      <p class="requisitos">Necesitas Windows 10 u 11 de 64 bits, micrófono, conexión a internet y entre 4 y 15 GB libres en el disco. Recomendado: 16 GB de RAM.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="t-pasos">
+    <div class="ancho">
+      <h2 id="t-pasos">Listo en tres pasos</h2>
+      <p class="intro">El instalador se encarga de todo lo técnico.</p>
+      <ol class="pasos">
+        <li><h3>Descarga el instalador</h3><p>Tras la compra recibes el enlace por correo. La versión Lite se descarga al momento.</p></li>
+        <li><h3>Instálalo</h3><p>Mide tu ordenador y descarga el cerebro adecuado. Según tu conexión, tarda entre 5 y 20 minutos.</p></li>
+        <li><h3>Di «Jarvis»</h3><p>Ábrelo desde el escritorio y háblale. La primera vez te preguntará cómo quieres que te llame.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section aria-labelledby="t-donde">
+    <div class="ancho">
+      <h2 id="t-donde">Qué se queda en tu ordenador</h2>
+      <p class="intro">Para que sepas exactamente qué pasa con tus datos.</p>
+      <div class="donde">
+        <div>
+          <h3>Se queda en tu PC</h3>
+          <ul>
+            <li>El cerebro de IA que entiende y responde</li>
+            <li>Todo lo que Jarvis aprende de ti</li>
+            <li>Tus notas, listas, contactos y recordatorios</li>
+            <li>Lo que ve en tu pantalla</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Usa internet</h3>
+          <ul>
+            <li>Convertir tu voz en texto (servicio de Google)</li>
+            <li>La voz con la que habla Jarvis (servicio de Microsoft)</li>
+            <li>El tiempo, las noticias y Wikipedia</li>
+            <li>Abrir webs y enviar WhatsApps</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="preguntas" aria-labelledby="t-preguntas">
+    <div class="ancho">
+      <h2 id="t-preguntas">Preguntas frecuentes</h2>
+      <details>
+        <summary>Windows dice «Windows protegió su PC». ¿Es seguro?</summary>
+        <p>Windows muestra ese aviso con los programas nuevos que aún tienen pocas descargas. Pulsa «Más información» y después «Ejecutar de todas formas».</p>
+      </details>
+      <details>
+        <summary>¿Necesito una tarjeta gráfica?</summary>
+        <p>No. Jarvis funciona con cualquier ordenador de 8 GB de RAM o más. Con una gráfica NVIDIA responde más rápido y puede usar un cerebro más potente.</p>
+      </details>
+      <details>
+        <summary>¿Por qué tarda la instalación?</summary>
+        <p>El instalador descarga el cerebro de IA para que funcione en tu ordenador. Ocupa entre 2 y 13 GB según tu equipo, y solo se descarga una vez.</p>
+      </details>
+      <details>
+        <summary>¿Funciona en Mac?</summary>
+        <p>Todavía no. Estamos preparando la versión para Mac. <a id="enlace-espera" href="#">Escríbenos</a> y te avisaremos cuando esté lista.</p>
+      </details>
+      <details>
+        <summary>¿Puedo probarlo antes de pagar?</summary>
+        <p>Sí. La versión Lite es gratis y no caduca. Si te convence, puedes pasar a Pro o a Ultra cuando quieras.</p>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="ancho">
+    <span>© 2026 Jarvis</span>
+    <span><a id="enlace-contacto" href="#">Contacto</a> · <a href="#">Aviso legal</a> · <a href="#">Privacidad</a></span>
+  </div>
+</footer>
+
+<script>
+  /* ====== RELLENA AQUÍ TUS ENLACES (lo único que tienes que cambiar) ====== */
+  const CONFIG = {
+    descargaLite: "https://github.com/mnavarrarodr-cloud/jarvis/releases/download/v1.0/JarvisSetup.exe",
+    compraPro: "ENLACE_PRO",       // enlace de pago de Polar (u otra plataforma)
+    compraUltra: "ENLACE_ULTRA",
+    email: "TU_EMAIL@ejemplo.com",
+  };
+
+  document.getElementById("btn-lite").href = CONFIG.descargaLite;
+  document.getElementById("btn-pro").href = CONFIG.compraPro;
+  document.getElementById("btn-ultra").href = CONFIG.compraUltra;
+  document.getElementById("enlace-contacto").href = "mailto:" + CONFIG.email;
+  document.getElementById("enlace-espera").href = "mailto:" + CONFIG.email + "?subject=" + encodeURIComponent("Avísame de Jarvis para Mac");
+
+  /* ====== Conversación de la portada ====== */
+  const frases = [
+    ["Jarvis, recuérdame llamar a mamá mañana a las seis.", "Hecho, señor. Se lo recordaré mañana a las 18:00."],
+    ["Abre Spotify y sube el volumen.", "He abierto Spotify y he subido el volumen, señor."],
+    ["¿Qué tiempo hará mañana en Pamplona?", "Mañana en Pamplona, nubes y claros, entre 4 y 12 grados."],
+    ["Manda un WhatsApp a Laura diciendo que ya voy.", "Enviando su mensaje a Laura por WhatsApp, señor."],
+  ];
+  const escena = document.getElementById("escena");
+  const fTu = document.getElementById("frase-tu");
+  const fJarvis = document.getElementById("frase-jarvis");
+  const sinMovimiento = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let n = 0;
+  function siguiente() {
+    n = (n + 1) % frases.length;
+    escena.dataset.estado = "escuchando";
+    fTu.textContent = frases[n][0];
+    fJarvis.textContent = "";
+    setTimeout(() => { escena.dataset.estado = "pensando"; fJarvis.textContent = "Pensando…"; }, 1600);
+    setTimeout(() => { escena.dataset.estado = "hablando"; fJarvis.textContent = frases[n][1]; }, 2600);
+    setTimeout(() => { escena.dataset.estado = "escuchando"; }, 5200);
+  }
+  if (!sinMovimiento) setInterval(siguiente, 7000);
+
+  /* ====== Detección del equipo ====== */
+  function nombreGrafica() {
+    try {
+      const gl = document.createElement("canvas").getContext("webgl");
+      const ext = gl && gl.getExtension("WEBGL_debug_renderer_info");
+      if (!ext) return "";
+      let r = gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || "";
+      const angle = r.match(/ANGLE \([^,]+,\s*(.+?)(?:\s*\(0x[0-9a-f]+\))?(?:\s+Direct3D.*|\s+OpenGL.*|,.*)?\)$/i);
+      if (angle) r = angle[1];
+      return r.trim();
+    } catch (e) { return ""; }
+  }
+
+  function cerebroPorGrafica(gpu, ram) {
+    const g = gpu.toUpperCase();
+    const portatil = g.includes("LAPTOP") || g.includes("MOBILE");
+    const rtx = g.match(/RTX\s*(\d{2})(\d{2})/);
+    if (rtx) {
+      const serie = +rtx[1], modelo = +rtx[2];
+      if (portatil) return modelo >= 80 ? "potente" : "equilibrado";
+      if ((serie >= 40 && modelo >= 70) || (serie === 30 && modelo >= 90)) return "potente";
+      return "equilibrado";
+    }
+    const rx = g.match(/RX\s*(\d{4})/);
+    if (rx) return +rx[1] % 1000 >= 800 ? "potente" : "equilibrado";
+    if (/GTX|RX\s*\d|ARC/.test(g)) return "equilibrado";
+    if (ram && ram < 8) return "ligero";
+    return ram ? "equilibrado-o-ligero" : "desconocido";
+  }
+
+  function marcarCerebro(nombre) {
+    document.querySelectorAll("#cerebros [data-cerebro]").forEach(d =>
+      d.classList.toggle("activo", d.dataset.cerebro === nombre));
+  }
+
+  function detectar() {
+    const ua = navigator.userAgent;
+    const plataforma = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
+    const todo = plataforma + " " + ua;
+    const tactil = navigator.maxTouchPoints > 1;
+    let so = "otro";
+    if (/Android|iPhone|iPod/i.test(ua) || (/iPad|Mac/i.test(todo) && tactil)) so = "movil";
+    else if (/Win/i.test(todo)) so = "windows";
+    else if (/Mac/i.test(todo)) so = "mac";
+    else if (/Linux|CrOS/i.test(todo)) so = "linux";
+
+    const ram = navigator.deviceMemory;           // solo Chrome/Edge, y como máximo dice 8
+    const nucleos = navigator.hardwareConcurrency;
+    const gpu = nombreGrafica();
+
+    const nombresSO = { windows: "Windows", mac: "Mac", movil: "Móvil o tablet", linux: "Linux", otro: "No reconocido" };
+    document.getElementById("eq-so").textContent = nombresSO[so];
+    document.getElementById("eq-gpu").textContent = gpu || "No disponible en este navegador";
+    document.getElementById("eq-ram").textContent = ram ? (ram >= 8 ? "8 GB o más" : ram + " GB") : "No disponible en este navegador";
+    document.getElementById("eq-cpu").textContent = nucleos ? nucleos + " núcleos" : "No disponible";
+
+    const titulo = document.getElementById("ver-titulo");
+    const texto = document.getElementById("ver-texto");
+
+    if (so === "movil") {
+      titulo.textContent = "Jarvis funciona en ordenador";
+      texto.textContent = "Estás en un móvil o tablet. Abre esta página desde tu PC con Windows para ver qué cerebro usará Jarvis en él.";
+      marcarCerebro("");
+      return;
+    }
+    if (so === "mac" || so === "linux") {
+      titulo.textContent = so === "mac" ? "La versión para Mac está en camino" : "De momento, solo para Windows";
+      texto.innerHTML = "Jarvis funciona ahora en Windows 10 y 11. <a href=\"mailto:" + CONFIG.email +
+        "?subject=" + encodeURIComponent("Avísame de Jarvis para " + (so === "mac" ? "Mac" : "Linux")) +
+        "\">Escríbenos</a> y te avisaremos cuando haya versión para tu sistema.";
+      marcarCerebro("");
+      return;
+    }
+
+    const cerebro = cerebroPorGrafica(gpu, ram);
+    const textos = {
+      potente: ["Tu ordenador puede con el cerebro potente", "Tienes una gráfica con memoria de sobra. Jarvis usará su cerebro más capaz y responderá rápido."],
+      equilibrado: ["Tu ordenador usará el cerebro equilibrado", "Es el punto justo entre rapidez e inteligencia para tu equipo. Jarvis irá fluido."],
+      ligero: ["Tu ordenador usará el cerebro ligero", "Jarvis funcionará bien con las órdenes del día a día. En peticiones complejas puede quedarse algo más corto."],
+      "equilibrado-o-ligero": ["Cerebro equilibrado o ligero", "Depende de la memoria RAM de tu equipo: con 16 GB o más usará el equilibrado; con 8 GB, el ligero. El instalador lo elegirá por ti."],
+      desconocido: ["El instalador lo decidirá por ti", "Tu navegador no deja ver los datos de tu equipo. Al instalar Jarvis, se medirá tu ordenador y se elegirá el cerebro adecuado."],
+    };
+    titulo.textContent = textos[cerebro][0];
+    texto.innerHTML = textos[cerebro][1] + " <strong>Todas las versiones de Jarvis funcionan en tu equipo.</strong>";
+    marcarCerebro(cerebro === "equilibrado-o-ligero" ? "equilibrado" : cerebro);
+  }
+  detectar();
+</script>
+</body>
+</html>
