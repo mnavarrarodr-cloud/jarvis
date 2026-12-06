@@ -130,6 +130,16 @@
   .donde ul { margin: 0; padding-left: 20px; color: var(--tenue); }
   .donde li { margin: 6px 0; }
 
+  /* Novedades */
+  .versiones { list-style: none; padding: 0; margin: 0; max-width: 780px; }
+  .versiones li { display: grid; grid-template-columns: 140px 1fr; gap: 24px; padding: 22px 0; border-top: 1px solid var(--linea); }
+  .versiones li:last-child { border-bottom: 1px solid var(--linea); }
+  .versiones h3 { font-size: 22px; }
+  .versiones time { display: block; color: var(--tenue); font-size: 15px; margin-top: 4px; }
+  .versiones .notas { color: var(--tenue); white-space: pre-line; margin: 0; }
+  .versiones .actual { color: var(--cian); font-family: var(--display); font-weight: 600; font-size: 14px; }
+  @media (max-width: 560px) { .versiones li { grid-template-columns: 1fr; gap: 8px; } }
+
   /* Preguntas */
   details { border-top: 1px solid var(--linea); padding: 18px 0; max-width: 780px; }
   details:last-of-type { border-bottom: 1px solid var(--linea); }
@@ -178,7 +188,7 @@
   <div class="ancho">
     <div>
       <h2>Gracias por comprar Jarvis</h2>
-      <p>Te hemos enviado un correo con tu clave de licencia. Descarga el instalador, abre Jarvis, pulsa «Introducir clave» en el panel y pégala para activar tu versión.</p>
+      <p>Te hemos enviado un correo con tu clave de licencia. Descarga el instalador, abre Jarvis, pulsa el botón de la llave 🔑 de su panel y pégala para activar tu versión.</p>
     </div>
     <div class="acciones">
       <a class="boton lleno" id="btn-gracias" href="#">Descargar Jarvis</a>
@@ -194,6 +204,7 @@
       <li><a href="#que-hace">Qué hace</a></li>
       <li><a href="#tu-equipo">Tu equipo</a></li>
       <li><a href="#precios">Precios</a></li>
+      <li><a href="#novedades">Novedades</a></li>
       <li><a href="#preguntas">Preguntas</a></li>
     </ul>
   </nav>
@@ -304,7 +315,7 @@
           <ul>
             <li class="incluye">Todo lo de Lite</li>
             <li>Memoria que aprende de ti</li>
-            <li>Panel holográfico con tu agenda</li>
+            <li>Panel con tu perfil y lo que Jarvis sabe de ti</li>
             <li>WhatsApp por voz</li>
             <li>Notas, listas y dictado en Google Docs</li>
           </ul>
@@ -366,6 +377,16 @@
     </div>
   </section>
 
+  <section id="novedades" aria-labelledby="t-novedades">
+    <div class="ancho">
+      <h2 id="t-novedades">Novedades</h2>
+      <p class="intro">Cada versión nueva es gratis para quien ya tiene Jarvis. Jarvis te avisa al arrancar y se actualiza con un clic, sin perder lo que ha aprendido de ti.</p>
+      <ol class="versiones" id="versiones">
+        <li><div><h3>Jarvis 1.0</h3></div><p class="notas">Primera versión.</p></li>
+      </ol>
+    </div>
+  </section>
+
   <section id="preguntas" aria-labelledby="t-preguntas">
     <div class="ancho">
       <h2 id="t-preguntas">Preguntas frecuentes</h2>
@@ -386,6 +407,10 @@
         <p>Todavía no. Estamos preparando la versión para Mac. <a id="enlace-espera" href="#">Escríbenos</a> y te avisaremos cuando esté lista.</p>
       </details>
       <details>
+        <summary>¿Las versiones nuevas son gratis?</summary>
+        <p>Sí. Si ya compraste Pro o Ultra, tu clave sirve para todas las versiones nuevas. Jarvis te avisa cuando hay una y la descargas con un clic. Con Ultra, además, recibes las novedades antes que nadie.</p>
+      </details>
+      <details>
         <summary>¿Puedo probarlo antes de pagar?</summary>
         <p>Sí. La versión Lite es gratis y no caduca. Si te convence, puedes pasar a Pro o a Ultra cuando quieras.</p>
       </details>
@@ -403,7 +428,8 @@
 <script>
   /* ====== RELLENA AQUÍ TUS ENLACES (lo único que tienes que cambiar) ====== */
   const CONFIG = {
-    descargaLite: "https://github.com/mnavarrarodr-cloud/jarvis/releases/download/v1.0/JarvisSetup.exe",
+    descargaLite: "https://github.com/mnavarrarodr-cloud/jarvis/releases/latest/download/JarvisSetup.exe",  // siempre la última versión
+    repo: "mnavarrarodr-cloud/jarvis",
     compraPro: "https://buy.polar.sh/polar_cl_YIoL35RrIJd5RpfTVo6auC90Ta9rhPn2BHTM41zdfDn",
     compraUltra: "https://buy.polar.sh/polar_cl_ZO34paQjFrhLfQOWYA6cXAcxlk5GdZ4OuVGu00lgf2p",
     email: "mnavarrarodr@gmail.com",
@@ -447,6 +473,38 @@
     setTimeout(() => { escena.dataset.estado = "escuchando"; }, 5200);
   }
   if (!sinMovimiento) setInterval(siguiente, 7000);
+
+  /* ====== Novedades: se leen solas de las releases de GitHub ====== */
+  fetch("https://api.github.com/repos/" + CONFIG.repo + "/releases?per_page=6")
+    .then(r => r.ok ? r.json() : Promise.reject())
+    .then(lista => {
+      const publicas = lista.filter(r => !r.draft && !r.prerelease);
+      if (!publicas.length) return;
+      const ol = document.getElementById("versiones");
+      ol.innerHTML = "";
+      publicas.forEach((rel, i) => {
+        const li = document.createElement("li");
+        const cab = document.createElement("div");
+        const h3 = document.createElement("h3");
+        h3.textContent = rel.name || rel.tag_name;
+        const fecha = document.createElement("time");
+        fecha.dateTime = rel.published_at;
+        fecha.textContent = new Date(rel.published_at).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
+        cab.append(h3, fecha);
+        if (i === 0) {
+          const actual = document.createElement("span");
+          actual.className = "actual";
+          actual.textContent = "Versión actual";
+          cab.append(actual);
+        }
+        const notas = document.createElement("p");
+        notas.className = "notas";
+        notas.textContent = (rel.body || "").replace(/[#*`>]/g, "").trim() || "Mejoras y correcciones.";
+        li.append(cab, notas);
+        ol.append(li);
+      });
+    })
+    .catch(() => {});
 
   /* ====== Detección del equipo ====== */
   function nombreGrafica() {
